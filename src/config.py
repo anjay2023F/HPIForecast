@@ -18,6 +18,7 @@ class Config:
 
     # --- evaluation ---
     first_test_year: int = 2005           # first origin year scored (walk-forward, refit each year)
+    holdout_start_year: int = 2018
     last_test_year: int | None = None     # None = last year with a realised target
     min_train_rows: int = 500
     regime_bounds: tuple = (0.0, 7.0)     # national realised growth (%): decline < 0 <= steady <= 7 < boom

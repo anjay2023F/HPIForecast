@@ -11,8 +11,13 @@ import pandas as pd
 SURFACE, INK, INK2, MUTED = "#fcfcfb", "#0b0b0b", "#52514e", "#898781"
 GRID, AXIS = "#e1e0d9", "#c3c2b7"
 # fixed colour per entity (never re-assigned by rank): slots 1-5 of the reference categorical palette
-COLORS = {"Persistence": "#2a78d6", "Historical mean": "#eb6834", "Linear Regression": "#1baf7a",
-          "Random Forest": "#eda100", "Gradient Boosting": "#e87ba4"}
+COLORS = {
+    "Persistence": "#2a78d6",
+    "Historical mean": "#eb6834",
+    "Ridge": "#1baf7a",
+    "Random Forest": "#eda100",
+    "Gradient Boosting": "#e87ba4"
+}
 REGIME_ORDER = ["decline", "steady", "boom"]
 
 
@@ -84,12 +89,34 @@ def national_timeseries(res, models, out_dir):
 
 
 def mae_by_year(by_year, models, out_dir):
-    piv = by_year.pivot(index="group", columns="model", values="MAE")
+    piv = by_year.pivot(
+        index="group", columns="model", values="MAE"
+    )
+
     fig, ax = _fig(10, 5)
+
     for m in models:
-        ax.plot(piv.index, piv[m], color=COLORS[m], linewidth=2, label=m)
-    _style(ax, "Test (origin) year", "MAE (percentage points)", "Forecast error by test year")
-    _legend(ax, ncol=3, loc="upper left")
+        ax.plot(
+            piv.index, piv[m],
+            color=COLORS[m], linewidth=2, label=m
+        )
+
+    ax.xaxis.set_major_locator(
+        matplotlib.ticker.MaxNLocator(integer=True)
+    )
+
+    ax.xaxis.set_major_formatter(
+        matplotlib.ticker.FormatStrFormatter("%d")
+    )
+
+    _style(
+        ax,
+        "Test (origin) year",
+        "MAE (percentage points)",
+        "Forecast error by test year"
+    )
+
+    _legend(ax, ncol=3)
     return _save(fig, out_dir, "mae_by_year.png")
 
 
@@ -121,3 +148,41 @@ def worst_places_plot(tbl, models, out_dir):
     ax.grid(axis="x", color=GRID, linewidth=0.8); ax.grid(axis="y", visible=False)
     _legend(ax, loc="lower right")
     return _save(fig, out_dir, "worst_places.png")
+
+def bootstrap_interval_plot(tbl, out_dir):
+    fig, ax = _fig(9, 5)
+
+    tbl = tbl.sort_values("MAE").reset_index(drop=True)
+
+    for i, row in tbl.iterrows():
+        m = row["model"]
+
+        ax.hlines(
+            i,
+            row["CI_lower"],
+            row["CI_upper"],
+            color=COLORS[m],
+            linewidth=2
+        )
+
+        ax.scatter(
+            row["MAE"],
+            i,
+            color=COLORS[m],
+            s=65,
+            zorder=3
+        )
+
+    ax.set_yticks(np.arange(len(tbl)), tbl["model"])
+    ax.invert_yaxis()
+
+    _style(
+        ax,
+        "MAE (percentage points)",
+        "",
+        "Holdout MAE with 95% bootstrap confidence intervals"
+    )
+
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+
+    return _save(fig, out_dir, "bootstrap_intervals.png")

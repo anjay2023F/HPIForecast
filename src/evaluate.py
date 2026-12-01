@@ -6,6 +6,17 @@ from sklearn.base import clone
 from .config import Config
 from .models import BASELINES
 
+def get_tuning_rows(labeled: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+    """Exclude rows whose targets extend into the final holdout."""
+    cutoff = cfg.holdout_start_year * 4
+
+    tuning = labeled[
+        (labeled["yr"] < cfg.holdout_start_year)
+        & (labeled["t"] + cfg.horizon_q < cutoff)
+    ].copy()
+
+    return tuning
+
 
 def walk_forward(labeled: pd.DataFrame, cfg: Config, models: dict, features: list) -> pd.DataFrame:
     """Expanding-window walk-forward. For each test year Y the models are fit only on origins whose
@@ -72,3 +83,83 @@ def largest_errors(res: pd.DataFrame, model: str, top: int = 25) -> pd.DataFrame
     out["error"] = out[model] - out["actual"]
     out["abs_error"] = out["error"].abs()
     return out.nlargest(top, "abs_error").reset_index(drop=True)
+
+def bootstrap_intervals(
+    res, pred_cols, n_boot=2000, seed=42
+):
+    """Estimate MAE confidence intervals using year-block bootstrap."""
+    rng = np.random.default_rng(seed)
+    years = res["yr"].unique()
+    rows = []
+
+    if len(years) < 2:
+        raise ValueError("Bootstrap requires multiple test years.")
+
+    for model in pred_cols:
+        errors = res[["yr"]].copy()
+        errors["abs_error"] = (
+            res[model] - res["actual"]
+        ).abs()
+
+        grouped = errors.groupby("yr")["abs_error"].agg(
+            ["sum", "count"]
+        )
+
+        boot_maes = []
+
+        for _ in range(n_boot):
+            sampled_years = rng.choice(
+                years, size=len(years), replace=True
+            )
+
+            sampled = grouped.loc[sampled_years]
+
+            boot_maes.append(
+                sampled["sum"].sum()
+                / sampled["count"].sum()
+            )
+
+        rows.append({
+            "model": model,
+            "MAE": errors["abs_error"].mean(),
+            "CI_lower": np.percentile(boot_maes, 2.5),
+            "CI_upper": np.percentile(boot_maes, 97.5)
+        })
+
+    return pd.DataFrame(rows)
+
+def score_by_period(res, pred_cols):
+    """Score predictions across historical market periods."""
+    res = res.copy()
+
+    periods = [
+        (2005, 2006, "2005-06"),
+        (2007, 2011, "2007-11"),
+        (2012, 2019, "2012-19"),
+        (2020, 2022, "2020-22"),
+        (2023, float("inf"), "2023 onward")
+    ]
+
+    tables = []
+
+    for start, end, label in periods:
+        subset = res[
+            (res["yr"] >= start)
+            & (res["yr"] <= end)
+        ]
+
+        for phase, group in subset.groupby("phase"):
+            if group.empty:
+                continue
+
+            metrics = score(group, pred_cols)
+            metrics = metrics.drop(columns="group")
+
+            metrics.insert(0, "period", label)
+            metrics.insert(1, "phase", phase)
+            metrics.insert(2, "first_year", group["yr"].min())
+            metrics.insert(3, "last_year", group["yr"].max())
+
+            tables.append(metrics)
+
+    return pd.concat(tables, ignore_index=True)

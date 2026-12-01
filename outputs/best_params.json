@@ -1,0 +1,27 @@
+{
+    "holdout_start_year": 2018,
+    "horizon_q": 4,
+    "random_state": 42,
+    "best_ml": "Random Forest",
+    "best_params": {
+        "Ridge": {
+            "alpha": 100.0
+        },
+        "Random Forest": {
+            "max_depth": 10,
+            "max_features": 1.0,
+            "min_samples_leaf": 10
+        },
+        "Gradient Boosting": {
+            "learning_rate": 0.03,
+            "max_depth": 3,
+            "n_estimators": 100,
+            "subsample": 1.0
+        }
+    },
+    "tuning_mae": {
+        "Ridge": 3.7898854466751475,
+        "Random Forest": 3.3280049660273217,
+        "Gradient Boosting": 3.5014660320956668
+    }
+}
