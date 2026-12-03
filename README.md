@@ -139,6 +139,26 @@ split/training cutoffs, and recomputes prediction metrics.
 - The best model is selected retrospectively from the reported evaluation period. Its winning score is not an independent estimate after model selection; use a separate validation period and untouched final holdout for that claim.
 - Time cutoffs refer to observation quarters, not actual publication dates. Historical release lags and revised vintages are not modeled.
 
+## Robustness checks
+
+```powershell
+.\.venv\Scripts\python.exe scripts/robustness.py              # full run (State + metro)
+.\.venv\Scripts\python.exe scripts/robustness.py --skip-metro # faster
+```
+
+Reuses the frozen hyperparameters in `outputs/best_params.json` and writes to
+`outputs/robustness/` (start with `robustness_summary.md`):
+
+- **Seeds**: holdout rerun with seeds 42, 0, 1, 2, 3; mean/std/min/max of MAE and
+  improvement vs persistence, and how often Random Forest beats Gradient Boosting.
+  Gradient Boosting has `subsample=1.0`, so it barely changes with the seed.
+- **Regime cutoffs**: the same predictions relabelled with boom cutoffs of 7%, 5%,
+  and 10% (decline stays at 0%), on the holdout and on 2005-2017.
+- **Horizon**: 2-quarter target next to 4 quarters. Baselines are last year's growth
+  rate carried over the horizon, so they match the originals at 4 quarters.
+- **Metro**: the same runs at `--level MSA`, plus `data_quality.json` (places kept,
+  gaps, holdout rows).
+
 ## Layout
 
 ```
@@ -151,4 +171,5 @@ src/evaluate.py        walk-forward, metrics, regimes, error tables
 src/plots.py           figures
 src/synthetic.py       fake data in FHFA layout for smoke tests
 scripts/download_data.py
+scripts/robustness.py  seeds, regime cutoffs, 2q horizon, metro checks
 ```
