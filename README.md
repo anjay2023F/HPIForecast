@@ -159,6 +159,21 @@ Reuses the frozen hyperparameters in `outputs/best_params.json` and writes to
 - **Metro**: the same runs at `--level MSA`, plus `data_quality.json` (places kept,
   gaps, holdout rows).
 
+## Why the models fail
+
+```powershell
+.\.venv\Scripts\python.exe scripts/failure_analysis.py
+```
+
+Writes to `outputs/failure_analysis/` (start with `failure_summary.md`):
+
+- **Bias by regime** for every model, on 2005-2017, the holdout, and all years
+  (`bias_by_regime.csv`).
+- **Random Forest permutation importance**, separately for decline and steady (and boom)
+  rows. Each year's model is fit on past rows only, features are shuffled within that
+  year's regime rows, and years are combined by row count (`rf_importance_by_regime.csv`,
+  `rf_importance_by_regime.png`).
+
 ## Layout
 
 ```
@@ -172,4 +187,5 @@ src/plots.py           figures
 src/synthetic.py       fake data in FHFA layout for smoke tests
 scripts/download_data.py
 scripts/robustness.py  seeds, regime cutoffs, 2q horizon, metro checks
+scripts/failure_analysis.py  RF importance and bias by regime
 ```
